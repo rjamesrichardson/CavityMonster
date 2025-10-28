@@ -5,71 +5,136 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tooth Fairy Takedown KO</title>
   <style>
-    body, html { margin:0; padding:0; overflow:hidden; background:#000; }
+    body, html { margin:0; padding:0; overflow:hidden; background:#000; font-family:sans-serif; }
     canvas { display:block; width:100%; height:100vh; }
     #overlay { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
-    #monster { position:absolute; width:120px; height:120px; top:50%; left:50%; transform:translate(-50%,-50%); transition:0.5s; }
-    #win { display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); color:#fff; text-align:center; padding-top:20%; font-family:sans-serif; }
-    #win img { width:200px; }
-    button { margin-top:20px; padding:12px 24px; font-size:18px; background:#FF69B4; color:#fff; border:none; border-radius:8px; }
+    #monster { 
+      position:absolute; width:120px; height:120px; 
+      top:50%; left:50%; 
+      transform:translate(-50%,-50%); 
+      transition: transform 0.6s cubic-bezier(.2,.8,.2,1.2), opacity 0.6s; 
+      pointer-events: none;
+      user-select: none;
+    }
+    #win, #error { 
+      display:none; position:absolute; top:0; left:0; width:100%; height:100%; 
+      background:rgba(0,0,0,0.85); color:#fff; text-align:center; 
+      padding-top:20%; 
+      flex-direction: column; justify-content: center; align-items: center;
+    }
+    #win h1 { font-size: 3em; margin: 10px 0; }
+    #win p, #error p { font-size: 1.2em; }
+    #win img, #error img { width:200px; margin: 20px 0; }
+    button { 
+      margin-top:20px; padding:12px 24px; font-size:18px; 
+      background:#FF69B4; color:#fff; border:none; border-radius:8px; 
+      cursor: pointer;
+    }
+    button:hover { background:#ff4fa3; }
   </style>
 </head>
 <body>
+  <canvas id="jeeFaceFilterCanvas"></canvas>
+  <div id="overlay">
+    <img id="monster" src="https://i.imgur.com/8pL5z3K.png" alt="Cavity Monster">
+  </div>
+  <div id="win">
+    <h1>KO!</h1>
+    <p>You punched out the cavity monster!</p>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://app.nexhealth.com/appt/r-james-richardson-II-ms-dds" alt="Book Now">
+    <p>Schedule your check-up today!</p>
+    <button onclick="location.reload()">Punch Again!</button>
+  </div>
+  <div id="error">
+    <h1>😞 Oh No!</h1>
+    <p id="errorMsg">Something went wrong. Check console for details.</p>
+    <button onclick="location.reload()">Retry</button>
+  </div>
 
-<canvas id="jeeFaceFilterCanvas"></canvas>
+  <!-- Official Jeeliz from GitHub (more reliable) -->
+  <script src="https://cdn.jsdelivr.net/gh/jeeliz/jeelizFaceFilter@latest/dist/jeelizFaceFilter.js"></script>
+  <script>
+    const monster = document.getElementById('monster');
+    const win = document.getElementById('win');
+    const errorDiv = document.getElementById('error');
+    const errorMsg = document.getElementById('errorMsg');
+    const canvas = document.getElementById('jeeFaceFilterCanvas');
 
-<div id="overlay">
-  <img id="monster" src="https://i.imgur.com/8pL5z3K.png" alt="Cavity Monster">
-</div>
+    let isPunching = false;
+    let trackingStarted = false;
 
-<div id="win">
-  <h1>🎉 KO! 🎉</h1>
-  <p>You punched out the cavity monster!</p>
-  <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://app.nexhealth.com/appt/r-james-richardson-II-ms-dds" alt="Book Now">
-  <p>Schedule your check-up today!</p>
-  <button onclick="location.reload()">Punch Again!</button>
-</div>
+    // Resize canvas to match display (avoids blur per Jeeliz docs)
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (trackingStarted) JeelizFaceFilter.resize();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
 
-<!-- Jeeliz FaceFilter (open-source, MIT) -->
-<script src="https://appstatic.jeeliz.com/faceFilter/JeelizFaceFilter.js"></script>
-<script>
-  const monster = document.getElementById('monster');
-  const win = document.getElementById('win');
+    JeelizFaceFilter.init({
+      canvasId: 'jeeFaceFilterCanvas',
+      NNCPath: 'https://cdn.jsdelivr.net/gh/jeeliz/jeelizFaceFilter@latest/dist/',  // Official path
+      videoSettings: {  // Helps mobile/rear camera
+        facingMode: 'user',  // 'environment' for rear
+        idealWidth: 720,
+        idealHeight: 560,
+        minWidth: 480,
+        maxWidth: 1280,
+        minHeight: 360,
+        maxHeight: 720
+      },
+      callbackReady: function(errCode, spec) {
+        if (errCode) {
+          console.error('Jeeliz init error:', errCode);
+          errorMsg.textContent = `Error: ${errCode}. See console.`;
+          errorDiv.style.display = 'flex';
+          return;
+        }
+        console.log('Face tracking ready! Spec:', spec);
+        trackingStarted = true;
+      },
+      callbackTrack: function(detectState) {
+        console.log('Tracking frame:', detectState.detected);  // Debug: Check if firing
+        if (isPunching || detectState.detected < 0.6) return;
 
-  JeelizFaceFilter.init({
-    canvasId: 'jeeFaceFilterCanvas',
-    NNCPath: 'https://appstatic.jeeliz.com/faceFilter/',
-    callbackReady: function(errCode) {
-      if (errCode) { console.error(errCode); return; }
-      console.log('Face tracking ready!');
-    },
-    callbackTrack: function(detectState) {
-      if (detectState.detected > 0.6) {
-        // Center monster on nose
-        const noseX = detectState.expressions[0] * window.innerWidth;
-        const noseY = detectState.expressions[1] * window.innerHeight;
+        const width = canvas.width;
+        const height = canvas.height;
+
+        // Better nose approx: Face center + downward offset (tweak 0.15 if needed)
+        const noseX = (detectState.x * width) + (detectState.s[0] * width * 0.02);
+        const noseY = (detectState.y * height) + (detectState.s[2] * height * 0.15);
+
         monster.style.left = noseX + 'px';
         monster.style.top = noseY + 'px';
-        monster.style.transform = 'translate(-50%, -50%)';
+        monster.style.transform = `translate(-50%, -50%) rotate(${ -detectState.rx * 10 }deg)`;
+        monster.style.opacity = '1';
       }
-    }
-  });
+    });
 
-  // PUNCH ON TAP
-  document.getElementById('jeeFaceFilterCanvas').addEventListener('click', () => {
-    monster.style.transition = '0.6s cubic-bezier(.2,.8,.2,1.2)';
-    monster.style.transform = 'translate(-50%, -50%) translateX(300px) rotate(720deg) scale(0.3)';
-    monster.style.opacity = '0';
+    // Punch on click/tap
+    canvas.addEventListener('click', () => {
+      if (isPunching) return;
+      isPunching = true;
 
-    // Play punch sound
-    const audio = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-cartoon-punch-2144.mp3');
-    audio.play();
+      monster.style.transform += ' translateX(300px) rotate(720deg) scale(0.3)';
+      monster.style.opacity = '0';
 
-    setTimeout(() => {
-      win.style.display = 'block';
-    }, 800);
-  });
-</script>
+      const audio = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-cartoon-punch-2144.mp3');
+      audio.play().catch(e => console.log('Audio failed:', e));
 
+      setTimeout(() => {
+        win.style.display = 'flex';
+      }, 800);
+    });
+
+    // Keyboard fallback
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        canvas.click();
+        e.preventDefault();
+      }
+    });
+  </script>
 </body>
 </html>
