@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://appstatic.jeeliz.com/faceFilter/libs/jeelizFaceFilter.js"></script>
+</head>
+<body>
+    <canvas id="jeeFaceFilterCanvas"></canvas>
+    <script>
+        // Init Jeeliz (face tracking)
+        JeelizFaceFilter.init({
+            canvasId: 'jeeFaceFilterCanvas',
+            NN4EXPRESSION: 'neuralNets/NN_DEFAULT.json', // Basic tracking
+            callbackReady: function(errCode, spec){
+                if (errCode) throw errCode;
+                // Punch logic: Add monster overlay + tap event
+                const canvas = document.getElementById('jeeFaceFilterCanvas');
+                // Custom JS for monster div + animation (KO explosion)
+                canvas.addEventListener('click', () => {
+                    // Trigger punch: Animate monster fly-back + sparkles
+                    document.getElementById('monster').style.animation = 'koPunch 0.5s';
+                    setTimeout(() => { /* Show QR #2 */ }, 1000);
+                });
+            }
+        });
+    </script>
+    <style>
+        #monster { position: absolute; /* Face-tracked positioning */ animation: koPunch 0.5s forwards; }
+        @keyframes koPunch { to { transform: translateX(100px) rotate(360deg); opacity: 0; } /* + sparkles */ }
+    </style>
+</body>
+</html>
